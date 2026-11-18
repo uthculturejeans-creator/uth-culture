@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Packing Table Lot Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#f4f5f7; --card:#fff; --ink:#1b1f24; --muted:#6b7280; --line:#e5e7eb;
+    --blue:#1d4ed8; --blue-soft:#e8eefc; --green:#15803d; --green-soft:#e7f6ec;
+    --amber:#b45309; --amber-soft:#fdf3e3; --red:#b91c1c; --red-soft:#fdeaea;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+  header{background:#111827;color:#fff;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  header h1{margin:0;font-size:17px;font-weight:700;letter-spacing:.2px}
+  header .sync{font-size:12px;color:#9ca3af}
+  main{max-width:1150px;margin:0 auto;padding:16px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:14px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+  .stat .l{font-size:12px;color:var(--muted);font-weight:500}
+  .stat .v{font-size:24px;font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums}
+  .stat.red{background:var(--red-soft);border-color:#f5c2c2}.stat.red .v{color:var(--red)}
+  .stat.amber .v{color:var(--amber)} .stat.blue .v{color:var(--blue)} .stat.green .v{color:var(--green)}
+  .forms{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+  @media(max-width:760px){.forms{grid-template-columns:1fr}}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
+  .card h2{margin:0 0 10px;font-size:14px;font-weight:700;display:flex;align-items:center;gap:8px}
+  .tag{font-size:11px;font-weight:600;padding:2px 8px;border-radius:99px}
+  .tag.in{background:var(--blue-soft);color:var(--blue)} .tag.out{background:var(--green-soft);color:var(--green)}
+  .row{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:8px;align-items:end}
+  @media(max-width:480px){.row{grid-template-columns:1fr 1fr}.row button{grid-column:span 2}}
+  label{display:block;font-size:11px;color:var(--muted);font-weight:600;margin-bottom:4px;text-transform:uppercase;letter-spacing:.4px}
+  input,select{width:100%;padding:9px 10px;border:1px solid #d1d5db;border-radius:8px;font:inherit;background:#fff}
+  input:focus,select:focus{outline:2px solid var(--blue-soft);border-color:var(--blue)}
+  button{font:inherit;font-weight:600;border:0;border-radius:8px;padding:10px 16px;cursor:pointer}
+  .btn-in{background:var(--blue);color:#fff} .btn-out{background:var(--green);color:#fff}
+  .btn-ghost{background:#fff;border:1px solid #d1d5db;color:var(--ink);padding:7px 12px}
+  .hint{font-size:12px;margin-top:8px;min-height:16px;color:var(--muted)}
+  .hint.err{color:var(--red);font-weight:600} .hint.ok{color:var(--green);font-weight:600}
+  .tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+  .tabs button{background:#fff;border:1px solid var(--line);color:var(--muted);padding:8px 14px}
+  .tabs button.on{background:#111827;color:#fff;border-color:#111827}
+  .tools{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+  .tools input{max-width:220px} .tools select{max-width:200px}
+  .tablewrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap;background:#fafafa}
+  td{padding:9px 10px;border-bottom:1px solid #f0f1f3;white-space:nowrap}
+  td.n,th.n{text-align:right}
+  tr.lotrow{cursor:pointer} tr.lotrow:hover td{background:#f9fafb}
+  .pill{font-size:11px;font-weight:600;padding:3px 9px;border-radius:99px;display:inline-block}
+  .p-done{background:var(--green-soft);color:var(--green)}
+  .p-open{background:var(--amber-soft);color:var(--amber)}
+  .p-over{background:var(--red-soft);color:var(--red)}
+  .bar{height:6px;background:#eef0f3;border-radius:99px;width:90px;overflow:hidden;display:inline-block;vertical-align:middle;margin-left:6px}
+  .bar i{display:block;height:100%;background:var(--green)}
+  .del{background:none;color:var(--red);padding:2px 6px;font-size:12px}
+  .empty{text-align:center;color:var(--muted);padding:26px}
+  .alert{background:var(--red-soft);border:1px solid #f5c2c2;color:var(--red);border-radius:10px;padding:10px 14px;margin-bottom:14px;font-weight:500}
+  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.4);display:none;align-items:center;justify-content:center;padding:16px;z-index:10}
+  .modal-bg.show{display:flex}
+  .modal{background:#fff;border-radius:12px;max-width:560px;width:100%;max-height:85vh;overflow:auto;padding:16px}
+  .modal h3{margin:0 0 4px} .modal .sub{color:var(--muted);font-size:13px;margin-bottom:12px}
+  .confirm-box{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
+  .btn-red{background:var(--red);color:#fff}
+  .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 16px;border-radius:8px;font-size:13px;opacity:0;transition:.2s;pointer-events:none}
+  .toast.show{opacity:1}
+  /* lock + welcome */
+  #lock{position:fixed;inset:0;z-index:50;background:linear-gradient(160deg,#0f172a,#1e293b 60%,#111827);display:flex;align-items:center;justify-content:center;padding:20px}
+  #lock.hide{display:none}
+  .lockbox{background:#fff;border-radius:16px;padding:28px 24px;width:100%;max-width:360px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+  .lockbox .logo{font-size:40px}
+  .lockbox h2{margin:8px 0 4px;font-size:20px}
+  .lockbox p{margin:0 0 18px;color:var(--muted);font-size:13px;line-height:1.5}
+  .lockbox input{text-align:center;font-size:16px;letter-spacing:2px;padding:12px}
+  .lockbox button{width:100%;margin-top:10px;background:#111827;color:#fff;padding:12px}
+  .lockbox .err{color:var(--red);font-size:12px;font-weight:600;min-height:16px;margin-top:8px}
+  .shake{animation:shake .35s}
+  @keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+  header .right{display:flex;align-items:center;gap:12px}
+  header .lockbtn{background:#374151;color:#fff;padding:6px 12px;font-size:12px}
+</style>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+</head>
+<body>
+<div id="lock">
+  <form class="lockbox" id="lockForm" autocomplete="off">
+    <div class="logo">📦</div>
+    <h2>Welcome to UTH Culture</h2>
+    <p>Packing Table Lot Tracker<br>Enter password to continue</p>
+    <input type="password" id="pw" placeholder="Password" autofocus>
+    <button type="submit">Unlock</button>
+    <div class="err" id="pwErr"></div>
+  </form>
+</div>
+<header>
+  <h1>📦 Packing Table Lot Tracker</h1>
+  <div class="right"><span class="sync" id="sync">Connecting…</span><button class="lockbtn" id="lockBtn" type="button">🔒 Lock</button></div>
+</header>
+<main>
+  <div id="overAlert"></div>
+
+  <div class="stats">
+    <div class="stat blue"><div class="l">Total Received</div><div class="v" id="sRecv">0</div></div>
+    <div class="stat green"><div class="l">Given to Packing</div><div class="v" id="sGiven">0</div></div>
+    <div class="stat amber"><div class="l">Total Remaining (yet to give)</div><div class="v" id="sRem">0</div></div>
+    <div class="stat"><div class="l">Open Lots</div><div class="v" id="sOpen">0</div></div>
+    <div class="stat red"><div class="l">Pending &gt; 15 Days</div><div class="v" id="sOver">0</div></div>
+  </div>
+
+  <div class="forms">
+    <div class="card">
+      <h2><span class="tag in">IN</span> Lot Received</h2>
+      <form id="fRecv" class="row" autocomplete="off">
+        <div><label>Date</label><input type="date" id="rDate" required></div>
+        <div><label>Lot No.</label><input id="rLot" placeholder="e.g. 1045" required></div>
+        <div><label>Pcs</label><input type="number" id="rPcs" min="1" required></div>
+        <button class="btn-in" type="submit">Add</button>
+      </form>
+      <div class="hint" id="rHint"></div>
+    </div>
+    <div class="card">
+      <h2><span class="tag out">OUT</span> Given to Packing Table</h2>
+      <form id="fIssue" class="row" autocomplete="off">
+        <div><label>Date</label><input type="date" id="iDate" required></div>
+        <div><label>Lot No.</label><input id="iLot" list="openLots" placeholder="Select lot" required></div>
+        <div><label>Pcs</label><input type="number" id="iPcs" min="1" required></div>
+        <button class="btn-out" type="submit">Give</button>
+      </form>
+      <datalist id="openLots"></datalist>
+      <div class="hint" id="iHint"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="tabs">
+      <button data-tab="lots" class="on">Lot-wise Balance</button>
+      <button data-tab="over">Pending &gt; 15 Days</button>
+      <button data-tab="log">All Entries</button>
+    </div>
+    <div class="tools">
+      <input id="q" placeholder="Search lot no…">
+      <select id="fStatus">
+        <option value="all">All lots</option>
+        <option value="open" selected>Not completed</option>
+        <option value="over">Pending &gt; 15 days</option>
+        <option value="done">Completed</option>
+      </select>
+      <button class="btn-ghost" id="copyCsv" type="button">Copy as CSV</button>
+    </div>
+    <div class="tablewrap" id="tableArea"></div>
+  </div>
+</main>
+
+<div class="modal-bg" id="modal"><div class="modal" id="modalBody"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const OVERDUE_DAYS = 15;
+let entries = [];            // {id,type:'recv'|'issue',date,lot,pcs,ts}
+let db = null, col = null, useLocal = false;
+let tab = 'lots';
+
+const $ = id => document.getElementById(id);
+const todayStr = () => { const d=new Date(); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,10); };
+const normLot = s => String(s||'').trim().toUpperCase();
+const fmt = n => Number(n||0).toLocaleString('en-IN');
+const fmtDate = s => { if(!s) return '—'; const [y,m,d]=s.split('-'); return `${d}-${m}-${y}`; };
+const daysSince = s => Math.floor((new Date(todayStr()) - new Date(s)) / 86400000);
+const esc = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toast(msg){ const t=$('toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),2200); }
+
+$('rDate').value = todayStr(); $('iDate').value = todayStr();
+
+/* ---------- lock (password TUHI75, case-insensitive; only its SHA-256 hash is stored) ---------- */
+const PW_HASH = 'fe714bf005c6ccd66f14cef09ae7826e971ef4de03e3a0e018a92b7ab45a73da';
+async function sha256(s){
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+let started = false;
+function isUnlocked(){ try{ return sessionStorage.getItem('packUnlocked')==='1'; }catch(e){ return false; } }
+function unlock(){
+  try{ sessionStorage.setItem('packUnlocked','1'); }catch(e){}
+  $('lock').classList.add('hide');
+  if(!started){ started = true; init(); }
+}
+$('lockForm').addEventListener('submit', async e=>{
+  e.preventDefault();
+  const val = $('pw').value.trim().toUpperCase();
+  if(val && await sha256(val) === PW_HASH){ $('pwErr').textContent=''; $('pw').value=''; showWelcome(); unlock(); }
+  else {
+    $('pwErr').textContent = 'Wrong password, try again';
+    const box=$('lockForm'); box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake');
+    $('pw').select();
+  }
+});
+$('lockBtn').onclick = ()=>{
+  try{ sessionStorage.removeItem('packUnlocked'); }catch(e){}
+  $('lock').classList.remove('hide'); $('pw').focus();
+};
+
+/* ---------- welcome popup (1 second) ---------- */
+function showWelcome(){
+  const o = document.createElement('div');
+  o.style.cssText = 'position:fixed;inset:0;background:#0a0a0a;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;';
+  o.innerHTML = '<div style="font-size:14px;color:#888;letter-spacing:.2em;text-transform:uppercase;">Welcome to</div>'
+    + '<div style="font-size:38px;font-weight:900;color:#fff;letter-spacing:.1em;">UTH CULTURE</div>'
+    + '<div style="width:40px;height:1px;background:#444;margin:4px 0;"></div>'
+    + '<div style="font-size:16px;color:#ccc;font-weight:500;">Packing Table Lot Tracker</div>';
+  document.body.appendChild(o);
+  setTimeout(()=>{ o.style.transition='opacity .4s'; o.style.opacity='0'; setTimeout(()=>o.remove(),400); }, 1000);
+}
+
+/* ---------- storage: Firebase (uth-culture) with offline cache ---------- */
+const firebaseConfig = {
+  apiKey: "AIzaSyDchx8YFElnIg8p8wRJE-FlnGGFj1FHaw8",
+  authDomain: "uth-culture.firebaseapp.com",
+  projectId: "uth-culture",
+  storageBucket: "uth-culture.firebasestorage.app",
+  messagingSenderId: "796087612776",
+  appId: "1:796087612776:web:a5313e453c66dafca012dd"
+};
+const COLLECTION = 'packing_entries';
+
+function loadLocal(){ try{ entries = JSON.parse(localStorage.getItem('packingEntries')||'[]'); }catch(e){ entries=[]; } }
+function saveLocal(){ try{ localStorage.setItem('packingEntries', JSON.stringify(entries)); }catch(e){} }
+
+async function addEntry(e){
+  e.id = 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2,6);
+  e.ts = Date.now();
+  entries.push(e); render();
+  if(useLocal){ saveLocal(); return; }
+  try{ await col.doc(e.id).set(e); }
+  catch(err){ entries = entries.filter(x=>x.id!==e.id); render(); toast('Could not save: ' + (err.message||err)); }
+}
+async function removeEntry(id){
+  const old = entries; entries = entries.filter(x=>x.id!==id); render();
+  if(useLocal){ saveLocal(); return; }
+  try{ await col.doc(id).delete(); }catch(err){ entries = old; render(); toast('Could not delete: ' + (err.message||err)); }
+}
+
+function startLocal(reason){
+  useLocal = true; loadLocal(); render();
+  $('sync').textContent = reason || 'Saved on this device only';
+}
+
+function init(){
+  render();
+  try{
+    if(!window.firebase){ startLocal('Firebase not loaded – saved on this device only'); return; }
+    if(!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    db = firebase.firestore();
+    db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
+    col = db.collection(COLLECTION);
+    const slow = setTimeout(()=>{ $('sync').textContent='Slow connection…'; }, 10000);
+    col.onSnapshot({includeMetadataChanges:true}, snap=>{
+      clearTimeout(slow);
+      entries = snap.docs.map(d => Object.assign({}, d.data(), {id:d.id}));
+      $('sync').textContent = snap.metadata.fromCache
+        ? '○ Offline – will sync when online'
+        : '● Synced · ' + new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+      render();
+    }, err=>{
+      clearTimeout(slow);
+      $('sync').textContent = 'Sync error: ' + (err && err.message || err);
+    });
+  }catch(err){ startLocal('Cloud error – saved on this device only'); }
+}
+
+if(isUnlocked()) unlock(); else render();
+
+/* ---------- calculations ---------- */
+function computeLots(){
+  const map = {};
+  for(const e of entries){
+    const lot = normLot(e.lot); if(!lot) continue;
+    const L = map[lot] || (map[lot] = {lot, recv:0, given:0, firstRecv:null, lastIssue:null, recvCount:0, issueCount:0});
+    const p = Number(e.pcs)||0;
+    if(e.type==='recv'){ L.recv+=p; L.recvCount++; if(!L.firstRecv || e.date<L.firstRecv) L.firstRecv=e.date; }
+    else { L.given+=p; L.issueCount++; if(!L.lastIssue || e.date>L.lastIssue) L.lastIssue=e.date; }
+  }
+  return Object.values(map).map(L=>{
+    L.rem = L.recv - L.given;
+    L.days = L.firstRecv ? daysSince(L.firstRecv) : 0;
+    L.status = L.rem<=0 && L.recv>0 ? 'done' : (L.days>OVERDUE_DAYS ? 'over' : 'open');
+    return L;
+  });
+}
+
+/* ---------- forms ---------- */
+$('fRecv').addEventListener('submit', e=>{
+  e.preventDefault();
+  const lot = normLot($('rLot').value), pcs = parseInt($('rPcs').value,10), date=$('rDate').value;
+  if(!lot || !pcs || pcs<1){ setHint('rHint','Enter lot no. and pcs','err'); return; }
+  const exists = computeLots().find(l=>l.lot===lot);
+  addEntry({type:'recv', date, lot, pcs});
+  setHint('rHint', exists ? `Added ${fmt(pcs)} pcs more to Lot ${lot} (now ${fmt(exists.recv+pcs)} received)` : `Lot ${lot} received – ${fmt(pcs)} pcs`, 'ok');
+  $('rLot').value=''; $('rPcs').value=''; $('rLot').focus();
+});
+
+$('iLot').addEventListener('input', showIssueInfo);
+$('iPcs').addEventListener('input', showIssueInfo);
+function showIssueInfo(){
+  const lot = normLot($('iLot').value); if(!lot){ setHint('iHint',''); return; }
+  const L = computeLots().find(l=>l.lot===lot);
+  if(!L){ setHint('iHint', `Lot ${lot} has no receiving entry`, 'err'); return; }
+  const pcs = parseInt($('iPcs').value,10)||0;
+  if(pcs > L.rem) setHint('iHint', `Only ${fmt(L.rem)} pcs remaining in Lot ${lot}`, 'err');
+  else setHint('iHint', `Lot ${lot}: received ${fmt(L.recv)}, given ${fmt(L.given)}, remaining ${fmt(L.rem)}${pcs?` → after this: ${fmt(L.rem-pcs)}`:''}`);
+}
+$('fIssue').addEventListener('submit', e=>{
+  e.preventDefault();
+  const lot = normLot($('iLot').value), pcs = parseInt($('iPcs').value,10), date=$('iDate').value;
+  const L = computeLots().find(l=>l.lot===lot);
+  if(!L){ setHint('iHint', `Lot ${lot} not received yet – add it in "Lot Received" first`, 'err'); return; }
+  if(!pcs || pcs<1){ setHint('iHint','Enter pcs','err'); return; }
+  if(pcs > L.rem){ setHint('iHint', `Cannot give ${fmt(pcs)} – only ${fmt(L.rem)} pcs remaining in Lot ${lot}`, 'err'); return; }
+  addEntry({type:'issue', date, lot, pcs});
+  const left = L.rem - pcs;
+  setHint('iHint', left===0 ? `✔ Lot ${lot} COMPLETED – all ${fmt(L.recv)} pcs given` : `Given ${fmt(pcs)} pcs. Lot ${lot} remaining: ${fmt(left)} pcs`, 'ok');
+  $('iLot').value=''; $('iPcs').value=''; $('iLot').focus();
+});
+function setHint(id,msg,cls){ const h=$(id); h.textContent=msg; h.className='hint'+(cls?' '+cls:''); }
+
+/* ---------- render ---------- */
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on'); tab=b.dataset.tab;
+  $('fStatus').style.display = tab==='lots' ? '' : 'none';
+  render();
+});
+$('q').oninput = render; $('fStatus').onchange = render;
+
+function render(){
+  const lots = computeLots();
+  const recv = lots.reduce((a,l)=>a+l.recv,0), given = lots.reduce((a,l)=>a+l.given,0);
+  const open = lots.filter(l=>l.status!=='done'), over = lots.filter(l=>l.status==='over');
+  $('sRecv').textContent=fmt(recv); $('sGiven').textContent=fmt(given);
+  $('sRem').textContent=fmt(recv-given); $('sOpen').textContent=open.length; $('sOver').textContent=over.length;
+
+  $('overAlert').innerHTML = over.length
+    ? `<div class="alert">⚠ ${over.length} lot${over.length>1?'s':''} not completed for more than ${OVERDUE_DAYS} days: <b>${over.sort((a,b)=>b.days-a.days).slice(0,8).map(l=>esc(l.lot)+' ('+l.days+'d)').join(', ')}</b>${over.length>8?' …':''}</div>` : '';
+
+  $('openLots').innerHTML = open.sort((a,b)=>a.lot.localeCompare(b.lot,undefined,{numeric:true}))
+    .map(l=>`<option value="${esc(l.lot)}">Remaining ${fmt(l.rem)} pcs</option>`).join('');
+
+  const q = normLot($('q').value);
+  const area = $('tableArea');
+
+  if(tab==='log'){
+    let rows = entries.slice().sort((a,b)=> (b.date||'').localeCompare(a.date||'') || (b.ts||0)-(a.ts||0));
+    if(q) rows = rows.filter(e=>normLot(e.lot).includes(q));
+    if(!rows.length){ area.innerHTML='<div class="empty">No entries yet</div>'; return; }
+    area.innerHTML = `<table><thead><tr><th>Date</th><th>Type</th><th>Lot No.</th><th class="n">Pcs</th><th></th></tr></thead><tbody>${
+      rows.map(e=>`<tr><td>${fmtDate(e.date)}</td><td>${e.type==='recv'?'<span class="tag in">Received</span>':'<span class="tag out">Given to packing</span>'}</td><td><b>${esc(normLot(e.lot))}</b></td><td class="n">${fmt(e.pcs)}</td><td><button class="del" data-del="${e.id}">Delete</button></td></tr>`).join('')
+    }</tbody></table>`;
+    area.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>confirmDelete(b.dataset.del));
+    return;
+  }
+
+  let list = tab==='over' ? over : lots;
+  if(tab==='lots'){ const s=$('fStatus').value;
+    if(s==='open') list = list.filter(l=>l.status!=='done');
+    else if(s!=='all') list = list.filter(l=>l.status===s); }
+  if(q) list = list.filter(l=>l.lot.includes(q));
+  list.sort((a,b)=> tab==='over' ? b.days-a.days : (a.firstRecv||'').localeCompare(b.firstRecv||'') || a.lot.localeCompare(b.lot,undefined,{numeric:true}));
+
+  if(!list.length){
+    area.innerHTML = `<div class="empty">${tab==='over' ? '✔ No lot is pending for more than '+OVERDUE_DAYS+' days' : (entries.length?'No lots match':'No lots yet – add a receiving entry above')}</div>`; return;
+  }
+  const tot = list.reduce((a,l)=>({r:a.r+l.recv,g:a.g+l.given,m:a.m+l.rem}),{r:0,g:0,m:0});
+  area.innerHTML = `<table><thead><tr><th>Lot No.</th><th>Received On</th><th class="n">Received</th><th class="n">Given</th><th class="n">Remaining</th><th>Progress</th><th class="n">Days</th><th>Last Given</th><th>Status</th></tr></thead><tbody>${
+    list.map(l=>{
+      const pct = l.recv? Math.min(100, Math.round(l.given/l.recv*100)) : 0;
+      const pill = l.status==='done' ? '<span class="pill p-done">Completed</span>' : l.status==='over' ? `<span class="pill p-over">Pending ${l.days}d</span>` : '<span class="pill p-open">In progress</span>';
+      return `<tr class="lotrow" data-lot="${esc(l.lot)}"><td><b>${esc(l.lot)}</b></td><td>${fmtDate(l.firstRecv)}</td><td class="n">${fmt(l.recv)}</td><td class="n">${fmt(l.given)}</td><td class="n"><b>${fmt(l.rem)}</b></td><td>${pct}%<span class="bar"><i style="width:${pct}%"></i></span></td><td class="n">${l.status==='done'?'—':l.days}</td><td>${fmtDate(l.lastIssue)}</td><td>${pill}</td></tr>`;
+    }).join('')
+  }<tr><td><b>TOTAL (${list.length})</b></td><td></td><td class="n"><b>${fmt(tot.r)}</b></td><td class="n"><b>${fmt(tot.g)}</b></td><td class="n"><b>${fmt(tot.m)}</b></td><td colspan="4"></td></tr></tbody></table>`;
+  area.querySelectorAll('.lotrow').forEach(r=>r.onclick=()=>showLot(r.dataset.lot));
+}
+
+/* ---------- lot detail & delete ---------- */
+function showLot(lot){
+  const L = computeLots().find(l=>l.lot===lot); if(!L) return;
+  const rows = entries.filter(e=>normLot(e.lot)===lot).sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.ts||0)-(b.ts||0));
+  let bal = 0;
+  $('modalBody').innerHTML = `<h3>Lot ${esc(lot)}</h3>
+    <div class="sub">Received ${fmt(L.recv)} · Given ${fmt(L.given)} · <b>Remaining ${fmt(L.rem)}</b>${L.status!=='done'?' · '+L.days+' days since received':' · Completed'}</div>
+    <table><thead><tr><th>Date</th><th>Entry</th><th class="n">Pcs</th><th class="n">Balance</th><th></th></tr></thead><tbody>${
+      rows.map(e=>{ bal += e.type==='recv' ? +e.pcs : -e.pcs;
+        return `<tr><td>${fmtDate(e.date)}</td><td>${e.type==='recv'?'Received':'Given to packing'}</td><td class="n">${e.type==='recv'?'+':'−'}${fmt(e.pcs)}</td><td class="n"><b>${fmt(bal)}</b></td><td><button class="del" data-del="${e.id}">Delete</button></td></tr>`; }).join('')
+    }</tbody></table>
+    <div class="confirm-box"><button class="btn-ghost" onclick="closeModal()">Close</button></div>`;
+  $('modalBody').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>confirmDelete(b.dataset.del));
+  $('modal').classList.add('show');
+}
+function confirmDelete(id){
+  const e = entries.find(x=>x.id===id); if(!e) return;
+  $('modalBody').innerHTML = `<h3>Delete this entry?</h3>
+    <div class="sub">${e.type==='recv'?'Received':'Given to packing'} · Lot <b>${esc(normLot(e.lot))}</b> · ${fmt(e.pcs)} pcs · ${fmtDate(e.date)}</div>
+    <div class="confirm-box"><button class="btn-ghost" onclick="closeModal()">Cancel</button><button class="btn-red" id="doDel">Delete</button></div>`;
+  $('doDel').onclick = ()=>{ removeEntry(id); closeModal(); toast('Entry deleted'); };
+  $('modal').classList.add('show');
+}
+function closeModal(){ $('modal').classList.remove('show'); }
+$('modal').addEventListener('click', e=>{ if(e.target.id==='modal') closeModal(); });
+
+/* ---------- copy CSV ---------- */
+$('copyCsv').onclick = async ()=>{
+  const lots = computeLots().sort((a,b)=>a.lot.localeCompare(b.lot,undefined,{numeric:true}));
+  const csv = ['Lot No,Received On,Received Pcs,Given Pcs,Remaining Pcs,Days,Last Given,Status']
+    .concat(lots.map(l=>[l.lot,fmtDate(l.firstRecv),l.recv,l.given,l.rem,l.status==='done'?'':l.days,fmtDate(l.lastIssue),
+      l.status==='done'?'Completed':l.status==='over'?'Pending >15 days':'In progress'].join(','))).join('\n');
+  try{ await navigator.clipboard.writeText(csv); toast('Copied – paste into Excel'); }
+  catch(e){ toast('Copy not allowed here'); }
+};
+</script>
+</body>
+</html>
