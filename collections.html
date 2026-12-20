@@ -338,9 +338,10 @@ function computeBill(bill){
              : N((partyById(bill.partyId)||{}).commissionRate ?? state.settings.defaultCommission);
   let commEarned,commAccrued;
   if(hasFixed){
-    const fixed=N(bill.commissionAmount);
-    const frac = netBillable>0 ? Math.min(1, received/netBillable) : (received>0?1:0);
-    commAccrued=round2(fixed); commEarned=round2(fixed*frac);
+    const fixed=round2(N(bill.commissionAmount));
+    // Fixed override commission is earned only once the bill is fully paid — not pro-rated.
+    const fullyPaid = balance<=0.5;
+    commAccrued=fixed; commEarned=fullyPaid?fixed:0;
   } else {
     commEarned = round2(rate/100 * received);
     commAccrued = round2(rate/100 * netBillable);
@@ -358,7 +359,14 @@ function computeBill(bill){
     balance,rate,commMode,commFixed,commEarned,commAccrued,commPending,avgDays,lastDate,status,settled,oldestUnpaidDays,paysCount:pays.length};
 }
 function payComm(bill,p){ const c=computeBill(bill);
-  if(c.commMode==="amount"){ return c.netBillable>0 ? round2(N(c.commFixed)*N(p.received)/c.netBillable) : 0; }
+  if(c.commMode==="amount"){
+    // Fixed override: credit the whole amount on the payment that fully settles the bill; 0 otherwise / until settled.
+    const net=c.netBillable; if(!(net>0)||c.balance>0.5) return 0;
+    const pays=paymentsOfBill(bill.id).slice().sort((a,b)=> new Date(a.date)-new Date(b.date) || String(a.id).localeCompare(String(b.id)));
+    let run=0, settleId=null;
+    for(const q of pays){ run=round2(run+N(q.received)); if(settleId===null && run>=net-0.5){ settleId=q.id; break; } }
+    return p.id===settleId ? round2(N(c.commFixed)) : 0;
+  }
   return round2(c.rate/100 * N(p.received)); }
 function round2(v){ return Math.round(N(v)*100)/100; }
 
