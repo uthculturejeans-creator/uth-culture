@@ -236,7 +236,9 @@ details[open] summary{margin-bottom:6px}
 .scanrow #slScan::placeholder{font-family:var(--f-body);font-size:14px;font-weight:400}
 .scanmsg{font-size:15px;border-radius:8px;padding:9px 12px;background:var(--surface-2)}
 .scanmsg.ok{background:var(--ok-bg);color:var(--ok)} .scanmsg.bad{background:var(--bad-bg);color:var(--bad)} .scanmsg.warn{background:var(--warn-bg);color:#7a4900}
-#slCamView{display:block;width:100%;max-width:480px;border-radius:10px;overflow:hidden}
+.camwin{position:relative;width:100%;max-width:520px;aspect-ratio:4/3;overflow:hidden;border-radius:10px;background:#000} #slCamView{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.camaim{position:absolute;left:4%;right:4%;top:25%;bottom:25%;border:3px solid #ffb000;border-radius:10px;box-shadow:0 0 0 999px rgba(0,0,0,.38)} .camaim.hit{border-color:#2ee070;background:rgba(46,224,112,.25)}
+.camtools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
 .slip{background:var(--surface);border:2px solid var(--fg);border-radius:6px;padding:14px;min-width:0}
 .sliphead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font-weight:600}
 .sliphead input{width:auto!important} .sliphead .slno input{width:84px!important;color:var(--bad);font-family:var(--f-mono);font-weight:600;font-size:18px}
@@ -304,7 +306,7 @@ input.lbmv{width:58px!important;padding:4px 6px!important;text-align:center}
 <header>
 <div class="testbar"><b>TEST COPY</b> <span>Nothing here is saved to Firebase</span> <button type="button" id="testReset">Clear test entries</button></div>
   <div class="hwrap">
-    <div class="brand"><div class="switch" id="brandSwitch" role="group" aria-label="Inventory"><button data-brand="uth">UTH</button><button data-brand="reckless">RECKLESS</button></div><h1 id="appTitle">UTH <b>Lot</b> Inventory</h1><span class="live" id="liveChip"><i></i><span>Connecting…</span></span><small id="srcInfo"></small><small style="opacity:.7">v26-Dec-f</small><button class="chip" id="lockBtn" style="margin-left:auto">🔒 Lock</button></div>
+    <div class="brand"><div class="switch" id="brandSwitch" role="group" aria-label="Inventory"><button data-brand="uth">UTH</button><button data-brand="reckless">RECKLESS</button></div><h1 id="appTitle">UTH <b>Lot</b> Inventory</h1><span class="live" id="liveChip"><i></i><span>Connecting…</span></span><small id="srcInfo"></small><small style="opacity:.7">v26-Dec-g</small><button class="chip" id="lockBtn" style="margin-left:auto">🔒 Lock</button></div>
     <div class="range">
       <span class="lbl">Sales dates</span>
       <input type="date" id="dFrom" aria-label="From date">
@@ -1044,8 +1046,8 @@ async function saveSales(){
    Set barcode  = SKU*set id          e.g. RP-68*K3F9     -> 1 set of 4 pcs; RP-68*3*K3F9 -> 1 set of 3 pcs (each set id can be dispatched once)
    One slip can hold UTH and Reckless SKUs; on save each goes to its own inventory. */
 const SET_PCS=4;
-/* Bahar se (second storage) question, column and Yes/No stickers. Off: stock keeps moving between the two storages. */
-const USE_BAHAR=false;
+/* Bahar se (second storage): asked after each scan and totalled on the slip. */
+const USE_BAHAR=true;
 let SMODE=ls('uthlot.salesMode')==='scan'?'scan':'manual';
 const otherBrand=b=>b==='uth'?'reckless':'uth';
 const newSlip=()=>({no:null,date:TODAY_S,party:'',sm:'',lines:[],scans:[],edit:null});
@@ -1235,7 +1237,7 @@ function vScanSales(){
     ${roBanner()}
     <div class="panel scanbar">
       <div class="scanrow"><input type="text" id="slScan" placeholder="Scan barcode here, or type a SKU and press Enter" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Scan barcode" ${ro}>
-        <button type="button" class="btn" id="slCam">Use camera</button><button type="button" class="btn" id="slUndo">Undo last</button></div>
+        <button type="button" class="btn" id="slCam">Use camera</button><label class="btn" style="font-weight:500">Take photo<input type="file" id="slPhoto" accept="image/*" capture="environment" hidden></label><button type="button" class="btn" id="slUndo">Undo last</button></div>
       <div id="slMsg" class="scanmsg ${SLIP_MSG?SLIP_MSG.kind:''}" role="status">${SLIP_MSG?SLIP_MSG.html:'Set barcode adds 1 set. Tag barcode adds 1 loose piece.'}</div>
       <div id="slCamBox" hidden></div>
     </div>
@@ -1329,7 +1331,9 @@ function slipHints(){
   nameHint('sl_party','h_slparty',all.map(s=>s.party),'party');nameHint('sl_sm','h_slsm',all.map(s=>s.sm),'salesman');
 }
 function refreshSlip(){drawSlipLists();drawSlip();drawSaved();slipHints();const n=document.getElementById('sl_no');if(n&&SLIP.no==null&&document.activeElement!==n)n.value=slipNo()}
-const focusScan=()=>{const el=document.getElementById('slScan');if(el&&!CAM&&slModal.hidden)el.focus({preventScroll:true})};
+/* on a phone, putting the cursor in the box would open the keyboard after every scan */
+const TOUCH=window.matchMedia('(pointer:coarse)').matches;
+const focusScan=()=>{const el=document.getElementById('slScan');if(el&&!CAM&&slModal.hidden&&!TOUCH)el.focus({preventScroll:true})};
 /* a set id only counts as dispatched while its SKU is still on the slip */
 const liveScans=()=>SLIP.scans.filter(c=>SLIP.lines.some(l=>l.sku===c.split('*')[0]&&lineQty(l)>0));
 
@@ -1397,35 +1401,76 @@ function printSlip(s){
 }
 
 /* ---------- camera scanning (loaded only when used) ---------- */
-let CAM=null,CAM_LAST='',CAM_AT=0;
+let CAM=null,CAM_LAST='',CAM_AT=0,CAM_ZOOM=+(ls('uthlot.camZoom')||2),CAM_DEV=ls('uthlot.camDev')||'',CAM_LIST=[];
 function loadCamLib(){return window.ZXing?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';s.onload=ok;s.onerror=()=>no(new Error('The camera scanner did not load. Check your internet.'));document.head.appendChild(s)})}
+/* read one barcode from part of a video or photo: first as it is, then enlarged 2x, which rescues small or soft pictures */
+let RD=null;const RCV=document.createElement('canvas');
+function readCode(src,x,y,w,h,scales){
+  if(!RD){RD=new ZXing.MultiFormatReader();RD.setHints(new Map([[ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.CODE_128]],[ZXing.DecodeHintType.TRY_HARDER,true]]))}
+  for(const k of scales){
+    RCV.width=Math.round(w*k);RCV.height=Math.round(h*k);const c=RCV.getContext('2d',{willReadFrequently:true});c.imageSmoothingQuality='high';c.drawImage(src,x,y,w,h,0,0,RCV.width,RCV.height);
+    try{return RD.decodeWithState(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(RCV)))).getText()}catch(e){}
+  }
+  return '';
+}
 function stopCam(){const c=CAM;CAM=null;if(c&&c.stream){clearTimeout(c.timer);c.stream.getTracks().forEach(t=>t.stop())}const b=document.getElementById('slCamBox');if(b){b.hidden=true;b.innerHTML=''}const t=document.getElementById('slCam');if(t)t.textContent='Use camera'}
+/* zoom with the phone's own camera when the browser allows it, otherwise by cropping the picture */
+async function setZoom(z){
+  const c=CAM;if(!c||!c.stream)return;CAM_ZOOM=z;ls('uthlot.camZoom',String(z));
+  const t=c.stream.getVideoTracks()[0],cap=t.getCapabilities?t.getCapabilities():{};c.crop=z;
+  if(cap.zoom&&cap.zoom.max>1){const hw=Math.min(z,cap.zoom.max);try{await t.applyConstraints({advanced:[{zoom:hw}]});c.crop=z/hw}catch(e){}}
+  const v=document.getElementById('slCamView');if(v)v.style.transform=`scale(${c.crop})`;
+  document.querySelectorAll('[data-czoom]').forEach(b=>b.classList.toggle('on',+b.dataset.czoom===z));
+}
 async function startCam(){
   if(CAM)return stopCam();
-  CAM=true;const b=document.getElementById('slCamBox');
+  const me=CAM={};const b=document.getElementById('slCamBox');
+  try{ACTX=ACTX||new (window.AudioContext||window.webkitAudioContext)();ACTX.resume()}catch(e){} /* sound must be switched on by a tap */
   try{
-    await loadCamLib();if(CAM!==true)return;
-    b.hidden=false;b.innerHTML='<video id="slCamView" playsinline muted></video>';document.getElementById('slCam').textContent='Stop camera';
-    const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'environment',width:{ideal:1920},height:{ideal:1080}}});
-    if(CAM!==true){stream.getTracks().forEach(t=>t.stop());return}
-    const c={stream};CAM=c;const v=document.getElementById('slCamView');v.srcObject=stream;await v.play();
-    const rd=new ZXing.MultiFormatReader(),cv=document.createElement('canvas');
-    rd.setHints(new Map([[ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.CODE_128]],[ZXing.DecodeHintType.TRY_HARDER,true]]));
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('This browser cannot open the camera here. Open the app from its web link in Safari or Chrome, or use Take photo.');
+    await loadCamLib();if(CAM!==me)return;
+    b.hidden=false;b.innerHTML=`<div class="camwin"><video id="slCamView" playsinline muted autoplay></video><div class="camaim" id="camAim"></div></div>
+      <div class="camtools"><div class="seg">${[1,2,3].map(z=>`<button type="button" data-czoom="${z}">${z}x</button>`).join('')}</div><button type="button" class="btn" id="camSwap" hidden>Other camera</button><button type="button" class="btn" id="camLight" hidden>Light</button><span class="sub" id="camInfo"></span></div>
+      <p class="sub">Hold the phone about 15 cm away and fill the box with <b>one</b> sticker, bars standing upright. If it looks blurry, move back and use 3x.</p>`;
+    document.getElementById('slCam').textContent='Stop camera';
+    const size={width:{ideal:3840},height:{ideal:2160}},get=v=>navigator.mediaDevices.getUserMedia({audio:false,video:{...v,...size}});
+    let stream;try{stream=await get(CAM_DEV?{deviceId:{exact:CAM_DEV}}:{facingMode:'environment'})}catch(e){if(!CAM_DEV)throw e;CAM_DEV='';ls('uthlot.camDev',null);stream=await get({facingMode:'environment'})}
+    if(CAM!==me){stream.getTracks().forEach(t=>t.stop());return}
+    me.stream=stream;const v=document.getElementById('slCamView'),track=stream.getVideoTracks()[0];v.srcObject=stream;await v.play();
+    try{await track.applyConstraints({advanced:[{focusMode:'continuous'}]})}catch(e){}
+    await setZoom(CAM_ZOOM);if(CAM!==me)return;
+    const cap=track.getCapabilities?track.getCapabilities():{};if(cap.torch)document.getElementById('camLight').hidden=false;
+    try{CAM_LIST=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput'&&!/front|user|facetime/i.test(d.label));document.getElementById('camSwap').hidden=CAM_LIST.length<2}catch(e){}
+    if(CAM!==me)return;
+    document.getElementById('camInfo').textContent=`${v.videoWidth} × ${v.videoHeight}`;
+    let pause=0,maybe='';
     const tick=()=>{
-      if(CAM!==c)return;
-      const w=v.videoWidth,h=v.videoHeight;let txt='';
-      if(w){ /* middle band of the full camera picture */
-        const ch=Math.round(h*.5);cv.width=w;cv.height=ch;cv.getContext('2d',{willReadFrequently:true}).drawImage(v,0,(h-ch)/2,w,ch,0,0,w,ch);
-        try{txt=rd.decodeWithState(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(cv)))).getText()}catch(e){}
+      if(CAM!==me||!v.isConnected)return;
+      const now=Date.now(),W=v.videoWidth,H=v.videoHeight;
+      if(!slModal.hidden){CAM_AT=now;pause=now+500} /* a question is open: wait, and don't count the label still in view again */
+      else if(W&&now>pause){
+        /* the window is 4:3 and shows the middle of the picture; read only what is inside the aiming box */
+        const vw=Math.min(W,H*4/3)/me.crop,vh=vw*3/4,aw=vw*.92,ah=vh*.5,txt=readCode(v,(W-aw)/2,(H-ah)/2,aw,ah,aw<1300?[1,2]:[1,.5]);
+        if(txt&&txt===CAM_LAST&&now-CAM_AT<1500)CAM_AT=now;
+        else if(txt&&txt!==maybe)maybe=txt; /* must read the same twice */
+        else if(txt){CAM_LAST=txt;CAM_AT=now;maybe='';pause=now+700;const a=document.getElementById('camAim');a.classList.add('hit');setTimeout(()=>a.classList.remove('hit'),500);doScan(txt)}
       }
-      const now=Date.now();
-      /* a label stays in view for many frames: count it again only after it has left the view */
-      if(txt&&!slModal.hidden){if(txt===CAM_LAST)CAM_AT=now}
-      else if(txt){if(txt!==CAM_LAST||now-CAM_AT>1500){CAM_LAST=txt;doScan(txt)}CAM_LAST=txt;CAM_AT=now}
-      c.timer=setTimeout(tick,90);
+      me.timer=setTimeout(tick,60);
     };tick();
-  }catch(err){stopCam();const m=String(err&&(err.name+' '+err.message)||err);toast(/NotAllowed|Permission/i.test(m)?'Camera is blocked. Allow the camera for this site and try again.':/NotFound/i.test(m)?'No camera found on this device.':(err&&err.message)||'Camera could not start.',1)}
+  }catch(err){if(CAM===me)stopCam();const m=String(err&&(err.name+' '+err.message)||err);toast(/NotAllowed|Permission/i.test(m)?'Camera is blocked. Allow the camera for this site and try again.':/NotFound/i.test(m)?'No camera found on this device.':(err&&err.message)||'Camera could not start.',1)}
 }
+/* backup: a still photo is sharper than video */
+async function photoScan(file){
+  try{
+    say('','Reading photo…');await loadCamLib();
+    const im=new Image(),url=URL.createObjectURL(file);im.src=url;await im.decode();const W=im.naturalWidth,H=im.naturalHeight;let txt='';
+    for(const f of [.45,.7,1]){const w=W*f,h=Math.min(H*f,w*.75),k=Math.min(1,2200/w);txt=readCode(im,(W-w)/2,(H-h)/2,w,h,[k,k*.6,k*.35,k*1.6]);if(txt)break}
+    URL.revokeObjectURL(url);
+    if(!txt){beep(false);return say('bad','No barcode could be read in this photo. Put one sticker in the middle, in good light, with the bars upright.')}
+    doScan(txt);
+  }catch(e){say('bad',esc(e.message||'Could not read the photo.'))}
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&CAM)stopCam()});
 
 /* ---------- barcode labels ---------- */
 const C128='212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232 2331112'.split(' ');
@@ -1463,7 +1508,7 @@ function vLabels(){
       ${a4?`<label title="For a sheet that is already partly used">Start from sticker no. <input type="text" inputmode="numeric" id="lb_start" value="${esc(LSTART)}" style="width:60px"></label>`:''}</div>
       <div id="lbLines"></div><div id="lbWho"></div><div><button type="button" class="btn gold" id="lbAdd">+ Add SKU</button></div>
       <div class="formfoot"><span id="lbSum" class="sub" style="font-size:15px" role="status"></span>
-      <span style="display:flex;gap:8px;flex-wrap:wrap"><label style="white-space:nowrap">Taken by <em style="color:var(--bad);font-style:normal">*</em> <input type="text" id="lb_who" list="dl-who" placeholder="Name" style="width:130px"></label>${USE_BAHAR?'<button type="button" class="btn" id="lbYesNo">Print Yes / No barcodes</button>':''}<button type="button" class="btn primary" id="lbPrint">Print labels</button></span></div>
+      <span style="display:flex;gap:8px;flex-wrap:wrap"><label style="white-space:nowrap">Taken by <em style="color:var(--bad);font-style:normal">*</em> <input type="text" id="lb_who" list="dl-who" placeholder="Name" style="width:130px"></label><button type="button" class="btn primary" id="lbPrint">Print labels</button></span></div>
       ${a4?`<div class="banner" style="margin-top:14px"><b>Before using a sticker sheet</b>
         <ol style="margin:6px 0 8px;padding-left:20px"><li>In the print window set <b>Paper size: A4</b> (not Letter), <b>Margins: None</b>, <b>Scale: 100</b>. Set A4 in the printer's own settings too.</li>
         <li>Print the test page on plain paper. Its long line must measure exactly <b>100 mm</b> with a ruler. If it is about 94 mm, the paper is still set to Letter.</li>
@@ -1582,6 +1627,7 @@ view.addEventListener('input',e=>{
 view.addEventListener('focusin',e=>{const d=e.target.dataset;if(d&&(d.sl||d.slpic!=null)){if(REDRAW)return;pushUndo();setTimeout(()=>{try{e.target.select()}catch(_){}},0)}});
 view.addEventListener('change',e=>{
   const t=e.target,d=t.dataset;
+  if(t.id==='slPhoto'){const f=t.files[0];t.value='';if(f)photoScan(f);return}
   if(t.id==='lb_size'){LSIZE=t.value;ls('uthlot.lsize2',LSIZE);render(true);return}
   if(d.sl&&d.sl.endsWith('|num')){
     const l=SLIP.lines[+d.sl.split('|')[0]];if(!l)return;const v=normSku(t.value),[k,times]=splitTimes(v.includes('-')?v:splitSku(l.sku)[0]+'-'+v),f=findSku(k),was=splitSku(l.sku)[1];
@@ -1614,6 +1660,9 @@ view.addEventListener('click',e=>{
   if(t.id==='slUndo'){let u=SLIP_UNDO.pop();while(u&&u===slipState())u=SLIP_UNDO.pop();if(u){Object.assign(SLIP,JSON.parse(u));keepSlip();say('warn','Last change undone.');drawSlip()}focusScan();return}
   if(t.id==='slGr'&&GR_CODE){const c=GR_CODE;doScan(c,true);focusScan();return}
   if(t.id==='slCam')return void startCam();
+  if(t.dataset.czoom)return void setZoom(+t.dataset.czoom);
+  if(t.id==='camLight'){const k=CAM&&CAM.stream&&CAM.stream.getVideoTracks()[0];if(k){CAM.light=!CAM.light;k.applyConstraints({advanced:[{torch:CAM.light}]}).catch(()=>{});t.classList.toggle('gold',CAM.light)}return}
+  if(t.id==='camSwap'){const k=CAM.stream.getVideoTracks()[0].getSettings().deviceId,n=CAM_LIST[(CAM_LIST.findIndex(d=>d.deviceId===k)+1)%CAM_LIST.length];CAM_DEV=n.deviceId;ls('uthlot.camDev',CAM_DEV);stopCam();return void startCam()}
   if(t.id==='slSave')return void saveSlip();
   if(t.id==='slDupYes'){SLIP_DUP_OK=true;return void saveSlip()}
   if(t.id==='slDupNo'){document.getElementById('slDup').innerHTML='';return}
@@ -1821,7 +1870,7 @@ const VIEWS={dups:vDups,salesmen:vSalesmen,addInward:vAddInward,addSales:vAddSal
 function render(force){
   if(FORM_TABS.has(S.tab)&&!force&&document.getElementById('recent')){renderRecent();refreshFormHints();return}
   if(S.tab==='labels'&&!force&&document.getElementById('lbLines')){labelInfo();drawTaken();return}
-  if(CAM&&CAM!==true)stopCam();
+  if(CAM)stopCam();
   const a=document.activeElement; const focusId=a&&a.id; const pos=a&&a.selectionStart;
   try{view.innerHTML=(S.tab!=='data'&&baseEmpty(BRAND)&&Store.mode==='live'?`<div class="banner"><b>${BRANDS[BRAND].label} has no workbook data in Firebase yet.</b> Open the <b>Checks</b> tab to import ${esc(BRANDS[BRAND].file)} once.</div>`:'')+VIEWS[S.tab]();
   }catch(err){console.error(err);view.innerHTML=`<div class="banner ro"><b>This screen could not load.</b> Error: <span class="mono">${esc(String(err&&err.message||err))}</span><br>Take a screenshot of this and send it to Claude.</div>`;return}
